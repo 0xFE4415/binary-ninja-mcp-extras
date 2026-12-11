@@ -786,6 +786,22 @@ def test_decompile_many_rejects_bad_batch_and_max_lines() -> None:
         assert exc.value.message == message
 
 
+def test_decompile_many_renders_up_to_2048_lines() -> None:
+    body = "\n".join(f"line_{number}" for number in range(3000))
+    view = FakeBinaryView(
+        functions=[FakeFunction("big", 0x1000, 0x1010, hlil=RenderableText(body))]
+    )
+    _, decompile = get_tool("rex_decompile_many")
+    result = invoke_tool(decompile, FakeParsingToolCall(view), ["0x1000"], max_lines=2048)
+    row = result["functions"][0]
+    assert len(row["lines"]) == 2048
+    assert row["lines"][-1] == "line_2046"
+    assert row["truncated"] is True
+    with pytest.raises(FakeToolError) as exc:
+        invoke_tool(decompile, FakeParsingToolCall(view), ["0x1000"], max_lines=2049)
+    assert exc.value.message == "Invalid integer parameter 'max_lines': Must be at most 2048"
+
+
 def test_disasm_many_renders_one_window_per_address() -> None:
     view = _disasm_view()
     _, disasm = get_tool("rex_disasm_many")
