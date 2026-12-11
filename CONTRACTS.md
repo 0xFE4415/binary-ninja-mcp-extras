@@ -377,6 +377,10 @@ Top-level response fields and tool-specific rules. Shared rules apply to every e
 - `total_lines` counts HLIL body lines, without the signature. `next_line` is the 0-based body
   index of the first line not returned, or null when the body is complete; `truncated` is true
   exactly when `next_line` is set.
+- `start_line` (default 0, at least 0) is the first body line returned for every function in the
+  call. Pass a row's `next_line` back as `start_line` to read the rest; each page repeats the
+  signature. A body no longer than `start_line` returns the signature alone and a null
+  `next_line`.
 
 #### Eval tools
 

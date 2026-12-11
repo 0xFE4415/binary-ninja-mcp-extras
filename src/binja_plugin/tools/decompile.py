@@ -134,11 +134,13 @@ def rex_decompile_many(
     call: mcp.ToolCall,
     functions: list[str],
     max_lines: Annotated[int, mcp.Minimum(1), mcp.Maximum(_MAX_DECOMPILE_LINES)] = 200,
+    start_line: Annotated[int, mcp.Minimum(0)] = 0,
 ) -> _DecompileManyResult:
     """Return each function's signature then HLIL; a bad address or no HLIL is a per-item error.
 
     :param functions: 1 to 1024 address expressions; each result carries its input index.
     :param max_lines: Lines per function, counting the signature line.
+    :param start_line: First HLIL body line of every function; pass a row's next_line to resume.
     """
     bv = call.binary_view
     expressions = _require_address_list(functions, _MAX_DECOMPILE_BATCH, "functions")
@@ -170,8 +172,9 @@ def rex_decompile_many(
             )
             continue
         source_lines = str(hlil).splitlines()
-        body = source_lines[: max_lines - 1]
-        next_line = len(body) if len(body) < len(source_lines) else None
+        end_line = start_line + max_lines - 1
+        body = source_lines[start_line:end_line]
+        next_line = end_line if end_line < len(source_lines) else None
         lines = [_truncate(str(function)), *(_truncate(line) for line in body)]
         rendered.append(
             {

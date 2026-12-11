@@ -812,6 +812,41 @@ def test_decompile_many_renders_up_to_2048_lines() -> None:
     assert exc.value.message == "Invalid integer parameter 'max_lines': Must be at most 2048"
 
 
+def test_decompile_many_resumes_each_body_at_start_line() -> None:
+    body = "\n".join(f"line_{number}" for number in range(5))
+    view = _decompile_view()
+    view.functions.append(FakeFunction("five", 0x6000, 0x6010, hlil=RenderableText(body)))
+    _, decompile = get_tool("rex_decompile_many")
+    page = invoke_tool(decompile, FakeParsingToolCall(view), ["0x6000"], max_lines=3, start_line=1)
+    row = page["functions"][0]
+    # The signature still leads a later page and still counts toward max_lines.
+    assert row["lines"] == ["int32_t five()", "line_1", "line_2"]
+    assert (row["truncated"], row["total_lines"], row["next_line"]) == (True, 5, 3)
+    resumed = invoke_tool(
+        decompile, FakeParsingToolCall(view), ["0x6000"], max_lines=3, start_line=row["next_line"]
+    )
+    # A page ending exactly on the last line is complete.
+    row = resumed["functions"][0]
+    assert row["lines"] == ["int32_t five()", "line_3", "line_4"]
+    assert (row["truncated"], row["next_line"]) == (False, None)
+    # One start_line applies to every function; a body shorter than it returns no body lines.
+    batch = invoke_tool(
+        decompile, FakeParsingToolCall(view), ["0x2000", "0x6000"], max_lines=2, start_line=2
+    )
+    assert [entry["lines"] for entry in batch["functions"]] == [
+        ["char* handler(int32_t fd)"],
+        ["int32_t five()", "line_2"],
+    ]
+    assert [entry["next_line"] for entry in batch["functions"]] == [None, 3]
+    past_end = invoke_tool(decompile, FakeParsingToolCall(view), ["0x6000"], start_line=9)
+    assert past_end["functions"][0]["lines"] == ["int32_t five()"]
+    assert past_end["functions"][0]["total_lines"] == 5
+    assert past_end["functions"][0]["next_line"] is None
+    with pytest.raises(FakeToolError) as exc:
+        invoke_tool(decompile, FakeParsingToolCall(view), ["0x6000"], start_line=-1)
+    assert exc.value.message == "Invalid integer parameter 'start_line': Must be at least 0"
+
+
 def test_disasm_many_renders_one_window_per_address() -> None:
     view = _disasm_view()
     _, disasm = get_tool("rex_disasm_many")
