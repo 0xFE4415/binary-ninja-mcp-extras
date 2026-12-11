@@ -570,6 +570,8 @@ def test_decompile_many_renders_each_requested_function() -> None:
                 "index": 0,
                 "lines": ["int32_t main(int32_t argc, char** argv, char** envp)", "return 0"],
                 "truncated": False,
+                "total_lines": 1,
+                "next_line": None,
             },
             {
                 "start": "0x2000",
@@ -578,6 +580,8 @@ def test_decompile_many_renders_each_requested_function() -> None:
                 "index": 1,
                 "lines": ["char* handler(int32_t fd)", "recv(fd, buf, n)", "return 1"],
                 "truncated": False,
+                "total_lines": 2,
+                "next_line": None,
             },
         ],
         "errors": [],
@@ -600,6 +604,8 @@ def test_decompile_many_truncates_lines_and_echoes() -> None:
                 "index": 0,
                 "lines": ["char* handler(int32_t fd)", "recv(fd, buf, n)"],
                 "truncated": True,
+                "total_lines": 2,
+                "next_line": 1,
             }
         ],
         "errors": [],
@@ -608,9 +614,11 @@ def test_decompile_many_truncates_lines_and_echoes() -> None:
     # max_lines=1 is the signature alone.
     exact = decompile(FakeParsingToolCall(view), ["0x2000"], max_lines=3)
     assert exact["functions"][0]["truncated"] is False
+    assert exact["functions"][0]["next_line"] is None
     signature_only = decompile(FakeParsingToolCall(view), ["0x2000"], max_lines=1)
     assert signature_only["functions"][0]["lines"] == ["char* handler(int32_t fd)"]
     assert signature_only["functions"][0]["truncated"] is True
+    assert signature_only["functions"][0]["next_line"] == 0
     # Rendered lines go through the same per-line echo cap as the other tools.
     long_view = FakeBinaryView(
         functions=[FakeFunction("f", 0x1000, 0x1010, hlil=RenderableText("a" * 600))]
@@ -797,6 +805,8 @@ def test_decompile_many_renders_up_to_2048_lines() -> None:
     assert len(row["lines"]) == 2048
     assert row["lines"][-1] == "line_2046"
     assert row["truncated"] is True
+    assert row["total_lines"] == 3000
+    assert row["next_line"] == 2047
     with pytest.raises(FakeToolError) as exc:
         invoke_tool(decompile, FakeParsingToolCall(view), ["0x1000"], max_lines=2049)
     assert exc.value.message == "Invalid integer parameter 'max_lines': Must be at most 2048"

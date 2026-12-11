@@ -367,12 +367,16 @@ Top-level response fields and tool-specific rules. Shared rules apply to every e
 
 #### `rex_decompile_many`
 
-- Returns `functions` of `{index, start, name, also_containing, same_name, lines, truncated}`,
+- Returns `functions` of
+  `{index, start, name, also_containing, same_name, lines, truncated, total_lines, next_line}`,
   `errors` of `{index, address, error: {code, message}}`; `index` is the request position.
 - Every entry lands in exactly one list. An unresolvable address is an `errors` row, as is a
   function with no HLIL (`no_hlil`: skipped analysis, which waiting will not fix, or pending, which
   a retry may).
 - `lines` starts with the signature, then the HLIL body; the signature counts toward `max_lines`.
+- `total_lines` counts HLIL body lines, without the signature. `next_line` is the 0-based body
+  index of the first line not returned, or null when the body is complete; `truncated` is true
+  exactly when `next_line` is set.
 
 #### Eval tools
 

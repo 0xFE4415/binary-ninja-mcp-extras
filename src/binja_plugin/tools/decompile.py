@@ -41,6 +41,8 @@ class _DecompiledFunction(_ResolvedFunction):
     index: int
     lines: list[str]
     truncated: bool
+    total_lines: int
+    next_line: int | None
 
 
 class _DecompileError(TypedDict):
@@ -167,10 +169,19 @@ def rex_decompile_many(
                 }
             )
             continue
-        body, truncated = _render_hlil_lines(hlil, max_lines - 1)
-        lines = [_truncate(str(function)), *body]
+        source_lines = str(hlil).splitlines()
+        body = source_lines[: max_lines - 1]
+        next_line = len(body) if len(body) < len(source_lines) else None
+        lines = [_truncate(str(function)), *(_truncate(line) for line in body)]
         rendered.append(
-            {**resolution.entry, "index": index, "lines": lines, "truncated": truncated}
+            {
+                **resolution.entry,
+                "index": index,
+                "lines": lines,
+                "truncated": next_line is not None,
+                "total_lines": len(source_lines),
+                "next_line": next_line,
+            }
         )
     return {"functions": rendered, "errors": errors}
 
